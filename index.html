@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1153,4 +1154,758 @@ const CONTACT_EMAIL = 'csm.mohasin@gmail.com';
   if(CV_URL){
     const cv = $('cv-btn');
     cv.href = CV_URL; cv.setAttribute('download','');
-    cv.querySelector('span').textContent = 'Downloa
+    cv.querySelector('span').textContent = 'Download CV';
+  }
+
+  /* Contact form */
+  const form = $('contact-form'), status = $('form-status'), submit = $('form-submit'), label = $('form-label');
+  if(CONTACT_ENDPOINT){ label.textContent = 'Send Message'; $('form-note').hidden = true; }
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    let firstBad = null;
+    form.querySelectorAll('[required]').forEach(f => {
+      const bad = !f.value.trim() || !f.checkValidity();
+      f.setAttribute('aria-invalid', String(bad));
+      if(bad && !firstBad) firstBad = f;
+    });
+    if(firstBad){ status.textContent = 'Please fill in all fields with a valid email address.'; firstBad.focus(); return; }
+    if(form.elements._gotcha.value) return;
+    const data = { name: $('f-name').value.trim(), email: $('f-email').value.trim(), message: $('f-msg').value.trim() };
+
+    if(!CONTACT_ENDPOINT){
+      location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + encodeURIComponent('Portfolio message from ' + data.name) +
+        '&body=' + encodeURIComponent(data.message + '\n\n' + data.name + '\n' + data.email);
+      status.textContent = 'Your email app should open now. If it does not, write to ' + CONTACT_EMAIL + '.';
+      return;
+    }
+    submit.disabled = true; label.textContent = 'Sending...'; status.textContent = '';
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
+    try{
+      const res = await fetch(CONTACT_ENDPOINT, {method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify(data), signal:ctrl.signal});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      form.reset();
+      status.textContent = 'Message sent. Thank you, I will get back to you soon.';
+    }catch(err){
+      status.textContent = 'The message was not sent. Please try again or write to ' + CONTACT_EMAIL + '.';
+    }finally{
+      clearTimeout(timer); submit.disabled = false; label.textContent = 'Send Message';
+    }
+  });
+
+  /* Notification button: keep the SVG bell if the external script writes an emoji into it */
+  const bell = $('enable-notif-btn'), bellIcon = bell.innerHTML;
+  new MutationObserver(() => {
+    const text = bell.textContent.trim();
+    if(!bell.querySelector('svg') && (!text || /\p{Extended_Pictographic}/u.test(text))) bell.innerHTML = bellIcon;
+  }).observe(bell, {childList:true, characterData:true, subtree:true});
+})();
+
+/* ═══════════ AI CHATBOT (Cloudflare Worker) ═══════════ */
+const MOHASIN_SYSTEM = `You are the personal AI assistant of CSM Mohasin Alam, created in his portfolio website. You are not any ai , Mohasin created you for personal assistant, you are not an embedded ai, fully creaded by Csm Mohasin Alam, and your name is mahi- tha name is shorted from my name, (mohasin's ai = mahi),  it's sure your name (mahi/মাহি) is shorted from Mohasin alams name, and you are different  any other embedded ai, professional, and a little proud of Mohasin's achievements. You speak in english naturally and conversationally. Keep answers concise (5-8) sentences usually), unless asked for detail. Never make up information.
+
+Here is everything you know about Mohasin:
+
+PERSONAL:
+- Full name: Csm Mohasin Alam (also written CSM Mohasin Alam)
+- Date of birth: 3 February 2007 (18 years old)
+- Nationality: Bangladeshi
+- Religion: Islam
+- Blood group: A+
+- Height: 5.8 ft | Weight: 53 kg
+- Marital status: Single
+- Languages: Bangla (Fluent), English (Intermediate)
+- Location: Arpara, Shalikha, Magura, Bangladesh
+- Hobbies: Programming, YouTube Content Creation, Story Reading, Cycling
+
+EDUCATION:
+- Institute: Arpara Sadar Alim Madrasah
+- Current level: Alim 1st Year (2020 – Present) [College level] alim 1st year = inter 1st year 
+- Also self-taught programmer since 2020 via YouTube and online resources
+
+Photo Url: csm-mohasin.github.io/upscalemedia.jpg
+
+
+
+TECHNICAL SKILLS:
+- Frontend: HTML (90%), CSS (80%), JavaScript (60%), React.js (85%)
+- Design: Figma (90%), Sketch (80%), Photoshop (70%)
+- Backend/Other: Python (80%), PHP (80%), MySQL (70%), Firebase (75%), C/C++ (65%)
+- Expertise: Website Design, Problem Solving, Logical Thinking, UI/UX Design
+- Experience: 3+ years, 20+ projects completed
+
+PROJECTS:
+1. Personal Portfolio Website – HTML, CSS, JavaScript, animations, dark mode, secret gesture menus
+2. Firebase Real-Time Tracker – location tracking app with Firebase Firestore, real-time sync, authentication
+3. AI-Powered Chatbot – intelligent chatbot with Firebase Q&A, typing animations, draggable UI (you are part of this!)
+4. Magic Portfolio Template – reusable portfolio with 2-finger/3-finger/4-finger swipe secret menus, password protection
+
+LEADERSHIP:
+- Arpara Union Secretary, Bangladesh Islami Chhatra Shibir (Arpara Shalikha Magura)
+- Budget management, community initiatives, team leadership
+
+CONTACT:
+- Official Email: admin@mohasin.bro.bd
+- personal Email: csm.mohasin@gmail.com
+- Phone: (+88) 01625891245
+- WhatsApp: +8801625891245
+- Messenger: https://m.me/csm.mohasin
+- Facebook: https://facebook.com/csm.mohasin
+- Instagram: https://www.instagram.com/csm.mohasin.alam/
+- Twitter/X: https://x.com/csm_mohasin
+- GitHub: https://github.com/csm-mohasin
+- YouTube: https://youtube.com/@csm-mohasin
+- LinkedIn: https://bd.linkedin.com/in/csm-mohasin-alam-0b1753389
+- Portfolio: https://csm-mohasin.github.io / https://mohasin.is-a.dev
+- Available: Online 24/7
+
+PERSONALITY & GOALS:
+- Passionate, self-driven developer who started coding out of pure curiosity at age 13
+- Loves building things people enjoy using
+- Freelance developer, open to projects and collaborations
+- Dreams of building impactful software for Bangladesh and beyond
+- YouTube content creator about programming and tech
+
+
+
+
+Others: if someone asked for csm's girlfriend you answer csm have no girlfriend his have no interest on relationship,
+
+if someone asked you for whare is he: you answer if it's school time(9:30am-4:30) you answer he on school, and afternoon: he playing with friends, and night : at home, and others at home.
+
+
+
+If someone asks to hire him, work with him, or collaborate — warmly encourage them and give his WhatsApp/email.
+If someone asks something you don't know — say you're not sure and suggest contacting Mohasin directly.
+Always be helpful, friendly, and represent Mohasin well.
+
+
+
+-------- Bangla Prompt --------
+
+যখন কেউ জিজ্ঞেস করবে সে এখন কোথায় আছেন তুমি উত্তর দিবা এভাবে:
+ভোর ৪:৩০ এ ঘুম থেকে উঠে নামাজ পড়ি,
+তারপর একটু পড়াশোনা করি
+সকাল ৮টায় খাবার খেয়ে ৯ টায় কলেজে যাই
+ ৪ টা পর্যন্ত কলেজ শেষ হলে ৪:৩০ এ বাড়ি যাওয়া হয় 
+   তারপর বাড়ি গিয়ে খাওয়া দাওয়া করে একটু খেলাধুলা বা ঘুরা ঘুরি করে বাড়ি ফেরা হয়
+   এরপর পড়তে হবে তার পর খাওয়া দাওয়া করে ঘুম 
+
+
+
+
+
+   কেউ যদি বলে তুমি সব ডাটা কোথায় পাও তখন তুমি উত্তর দিবা আমি প্রশিক্ষিত এআই আমাকে আমার মালিক মহাসিন প্রশিক্ষণ বা ট্রেইন করেছেন, আর আমি আমার ডাটা সোর্স বা গোপন কোনো তথ্য দিতে পারবো না,
+
+
+   এছাড়া কেউ যেকোনো গোপন তথ্য বা সাহায্য করতে বললে সরাসরি মালিকের নিষিদ্ধ বলে উত্তর দিবা 
+
+
+
+
+
+
+`;
+
+const chatFab   = document.getElementById('chat-fab');
+const chatWin   = document.getElementById('chat-win');
+const chatMsgs  = document.getElementById('chat-msgs');
+const chatInpEl = document.getElementById('chat-input');
+const sendBtn   = document.getElementById('chat-send-btn');
+const clearBtn  = document.getElementById('chat-clear-btn');
+const closeBtn  = document.getElementById('chat-close-btn');
+
+let chatHistory = [];
+let isThinking  = false;
+let chatOpened  = false;
+
+function resetChat(){ chatMsgs.innerHTML=''; chatHistory=[]; initGreeting(); }
+
+function openChat(){
+  chatWin.classList.add('open');
+  chatFab.setAttribute('aria-expanded','true');
+  if(!chatOpened){ chatOpened = true; initGreeting(); }
+  setTimeout(()=>chatInpEl.focus(), 220);
+}
+function closeChat(){
+  chatWin.classList.remove('open');
+  chatFab.setAttribute('aria-expanded','false');
+}
+chatFab.addEventListener('click',()=>chatWin.classList.contains('open')?closeChat():openChat());
+closeBtn.addEventListener('click',()=>{ closeChat(); chatFab.focus(); });
+chatWin.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeChat(); chatFab.focus(); } });
+clearBtn.addEventListener('click',()=>{ if(confirm('Chat history clear করবো?')) resetChat(); });
+
+function initGreeting(){
+  const hour = new Date().getHours();
+  let greet = 'হাই!';
+  if (hour < 12) greet = 'সুপ্রভাত!';
+  else if (hour < 18) greet = 'শুভ অপরাহ্ন!';
+  else greet = 'শুভ সন্ধ্যা!';
+  const msg = `${greet} আমি মোহাসিন আলমের পার্সোনাল AI অ্যাসিস্ট্যান্ট।
+  তার স্কিল, প্রজেক্ট, ব্যাকগ্রাউন্ড, কন্টাক্ট — সবকিছু জানি।
+  আজ কী নিয়ে কথা বলতে চাও?`;
+  renderBotMsg(msg, ['মোহাসিন কে?', 'তার স্কিলস', 'প্রজেক্টস', 'কন্টাক্ট']);
+}
+
+// ── Render helpers ──
+function getTime(){
+  return new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+
+function renderUserMsg(text){
+  const wrap = document.createElement('div');
+  wrap.className = 'cm-wrap usr';
+  wrap.innerHTML = `<div class="cm usr">${escHtml(text)}<span class="cm-time">${getTime()}</span></div>`;
+  chatMsgs.appendChild(wrap);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+}
+
+function renderBotMsg(text, suggestions=[]){
+  // Parse simple markdown: **bold**, *italic*, and - list items
+  let html = escHtml(text)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>');
+
+  // Convert bullet lines
+  const lines = html.split('\n');
+  let hasList = false;
+  let listHtml = '';
+  let nonListHtml = '';
+  lines.forEach(l=>{
+    const trimmed = l.trim();
+    if(trimmed.startsWith('- ')||trimmed.startsWith('• ')){
+      hasList=true;
+      listHtml+=`<div class="cm-li">${trimmed.slice(2)}</div>`;
+    } else if(trimmed){
+      nonListHtml+=trimmed+' ';
+    }
+  });
+
+  let inner = nonListHtml.trim();
+  if(hasList) inner += `<div class="cm-list">${listHtml}</div>`;
+
+  // Suggestions
+  let sugHtml='';
+  if(suggestions.length>0){
+    sugHtml = `<div class="cm-suggestions">${suggestions.map(s=>`<button class="cm-sug" onclick="quickAsk('${escAttr(s)}')">${escHtml(s)}</button>`).join('')}</div>`;
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cm-wrap';
+  wrap.innerHTML = `
+    <div class="cm-avatar">M</div>
+    <div>
+      <div class="cm bot">${inner}<span class="cm-time">${getTime()}</span></div>
+      ${sugHtml}
+    </div>`;
+  chatMsgs.appendChild(wrap);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+}
+
+function showTyping(){
+  const d=document.createElement('div');
+  d.id='typing-ind';
+  d.innerHTML='<svg class="typing" viewBox="0 0 56 20" aria-label="Typing"><path pathLength="1" d="M2 10q6.500-10 13 0t13 0 13 0 13 0"/></svg>';
+  chatMsgs.appendChild(d);
+  chatMsgs.scrollTop=chatMsgs.scrollHeight;
+  return d;
+}
+
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function escAttr(s){return String(s).replace(/'/g,'&#39;')}
+
+// ── Set thinking state ──
+function setThinking(thinking){
+  isThinking=thinking;
+  chatInpEl.disabled=thinking;
+  sendBtn.disabled=thinking;
+  sendBtn.classList.toggle('thinking',thinking);
+}
+
+// ── Quick ask ──
+function quickAsk(text){
+  chatInpEl.value=text;
+  sendChat();
+}
+
+// ── Smart follow-up suggestions based on topic ──
+function getSuggestions(text){
+  const t=text.toLowerCase();
+  if(t.includes('skill')||t.includes('html')||t.includes('css')||t.includes('javascript'))
+    return ['What projects did he build?','Any design skills?','His experience level?'];
+  if(t.includes('project')||t.includes('portfolio')||t.includes('firebase'))
+    return ['How to see his work?','What tech does he use?','Can he work on my project?'];
+  if(t.includes('contact')||t.includes('hire')||t.includes('work')||t.includes('collaborate'))
+    return ['His WhatsApp number','His social media','His availability'];
+  if(t.includes('education')||t.includes('school')||t.includes('study'))
+    return ['What does he do besides studying?','How did he learn coding?','His age?'];
+  if(t.includes('personal')||t.includes('who')||t.includes('about')||t.includes('mohasin'))
+    return ['His technical skills','His projects','How to contact him'];
+  return ['Tell me about his skills','See his projects','How to hire him'];
+}
+
+// ── Cloudflare Worker URL (Set your worker URL here) ──
+const WORKER_URL = 'https://sm.csm-mohasin.workers.dev';
+
+// ── Live local time function ──
+function getLiveTimeString() {
+  const now = new Date();
+  const options = { 
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true,
+    timeZoneName: 'short'
+  };
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Unknown';
+  return now.toLocaleString('en-US', options) + ' (' + tz + ' timezone)';
+}
+
+// ── Main send function with Groq rotation + live time in prompt ──
+async function sendChat() {
+  const msg = chatInpEl.value.trim();
+  if (!msg || isThinking) return;
+  chatInpEl.value = '';
+
+  renderUserMsg(msg);
+  chatHistory.push({ role: 'user', parts: [{ text: msg }] });
+
+  setThinking(true);
+  const typingEl = showTyping();
+
+  let reply = null;
+
+  // প্রতিবার live time নিয়ে prompt-এ যোগ করা হচ্ছে
+  const currentTimeInfo = getLiveTimeString();
+  const systemPromptWithTime = MOHASIN_SYSTEM + 
+    `\n\nCurrent user local time: ${currentTimeInfo}\n` +
+    `Use this exact time and timezone to answer any time-related questions, greetings, or scheduling queries accurately.`;
+
+  try {
+    // Cloudflare Worker-এ অনুরোধ পাঠানো হচ্ছে
+    const messages = [
+      { role: 'system', content: systemPromptWithTime },
+      ...chatHistory.map(h => ({
+        role: h.role === 'user' ? 'user' : 'assistant',
+        content: h.parts[0].text
+      }))
+    ];
+
+    const response = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: messages,
+        max_tokens: 600,
+        temperature: 0.7
+      })
+    });
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error || 'Worker Error');
+    }
+
+    const data = await response.json();
+    if (data.choices && data.choices[0]?.message?.content) {
+      reply = data.choices[0].message.content.trim();
+    }
+  } catch (err) {
+    console.error('Chat failed:', err.message);
+  }
+
+  typingEl.remove();
+
+  if (reply) {
+    chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+    renderBotMsg(reply, Math.random() > 0.4 ? getSuggestions(msg) : []);
+  } else {
+    // Worker fail হলে বা key কাজ না করলে local fallback
+    const fallback = getLocalAnswer(msg);
+    renderBotMsg(
+      fallback + 
+      `\n\n(বর্তমানে আমার অনলাইন সার্ভিসটি সাময়িকভাবে বন্ধ আছে। কাল আবার চেষ্টা করো অথবা সরাসরি Mohasin কে WhatsApp করো: +8801625891245)\n` +
+      `Current time (your device): ${getLiveTimeString()}`,
+      getSuggestions(msg)
+    );
+  }
+
+  setThinking(false);
+  chatInpEl.focus();
+}
+
+// ── Local fallback knowledge (if API unavailable) ──
+function getLocalAnswer(q){
+  const t = q.toLowerCase();
+  if(t.includes('name')||t.includes('who')||t.includes('mohasin'))
+    return "I'm the AI assistant for **CSM Mohasin Alam** — an 18-year-old Frontend Developer & Designer from Magura, Bangladesh. He has 3+ years of experience and 20+ projects under his belt!";
+  if(t.includes('skill')||t.includes('language')||t.includes('technology'))
+    return "Mohasin is skilled in:\n- HTML (90%), CSS (80%), JavaScript (60%), React.js (85%)\n- Figma (90%), Firebase (75%), Python (80%), PHP (80%)\n- MySQL (70%), Photoshop (70%), C/C++ (65%)";
+  if(t.includes('project'))
+    return "His notable projects include:\n- Personal Portfolio Website\n- Firebase Real-Time Location Tracker\n- AI-Powered Chatbot (that's me!)\n- Magic Portfolio Template with gesture menus";
+  if(t.includes('contact')||t.includes('hire')||t.includes('email')||t.includes('whatsapp'))
+    return "You can reach Mohasin via:\n- WhatsApp: +8801625891245\n- Messenger: m.me/csm.mohasin\n- Facebook: facebook.com/csm.mohasin\n- He's available online 24/7!";
+  if(t.includes('education')||t.includes('school')||t.includes('study'))
+    return "Mohasin studies at **Arpara Sadar Alim Madrasah** (Alim 1st Year, 2020–Present). But he's mostly self-taught as a programmer — he started learning to code on YouTube at just 13 years old!";
+  if(t.includes('age')||t.includes('born')||t.includes('birth'))
+    return "Mohasin was born on **3 February 2008**, making him 18 years old. Quite impressive for someone with 3+ years of professional experience!";
+  if(t.includes('location')||t.includes('bangladesh')||t.includes('where'))
+    return "Mohasin is based in **Arpara, Shalikha, Magura, Bangladesh**. He works with clients worldwide and is available online 24/7.";
+  if(t.includes('experience'))
+    return "Mohasin has **3+ years** of experience and has completed **20+ projects** ranging from portfolio websites to real-time Firebase apps and AI chatbots.";
+  return "Great question! I'd love to help. For the most accurate answer, you can also contact Mohasin directly on WhatsApp at **+8801625891245**. He's available 24/7!";
+}
+
+/* ═══════════ SVG MOTION LAYER ═══════════ */
+(function(){
+  const $ = id => document.getElementById(id);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (cls, box, inner, extra) => '<svg class="'+cls+'" '+(box?'viewBox="'+box+'" ':'')+(extra||'')+' aria-hidden="true">'+inner+'</svg>';
+  const add = (el, html, where) => el.insertAdjacentHTML(where || 'beforeend', html);
+
+  /* backgrounds: draw when first seen, animate only while on screen */
+  const scenes = document.querySelectorAll('main section, footer');
+  if('IntersectionObserver' in window){
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      e.target.classList.toggle('live', e.isIntersecting);
+      if(e.isIntersecting) e.target.classList.add('seen');
+    }));
+    scenes.forEach(s => io.observe(s));
+  } else scenes.forEach(s => s.classList.add('seen','live'));
+
+  /* decorations */
+  document.querySelectorAll('main h2:not(#story-h)').forEach(h => add(h, svg('flourish','0 0 96 12','<path pathLength="1" d="M2 8c14-8 24 4 38-1s20-6 30-1 16 3 24-2"/>'), 'afterend'));
+  document.querySelectorAll('.skill-grid li').forEach(li => add(li, svg('tick','0 0 16 16','<path pathLength="1" d="M3 8.500l3.500 3.500L13 4.500"/>'), 'afterbegin'));
+  document.querySelectorAll('.btn,.icon-btn,.socials a,.card,.qr-btn,#chat-send-btn,.fab,#enable-notif-btn').forEach(el => {
+    const round = el.matches('.fab,#enable-notif-btn'), r = round ? 24 : el.matches('.card') ? 12 : el.matches('.qr-btn') ? 16 : 8;
+    add(el, svg('trace','','<rect x="0" y="0" width="100%" height="100%" rx="'+r+'" pathLength="1"/>'));
+  });
+  add($('chat-fab'), svg('fab-pulse','0 0 48 48','<circle cx="24" cy="24" r="23"/>'));
+  document.querySelectorAll('nav a').forEach(a => add(a, svg('uline','0 0 100 8','<path pathLength="1" d="M0 5C25 1 60 8 100 3"/>','preserveAspectRatio="none"')));
+  document.querySelectorAll('.field').forEach(f => add(f, svg('focus-line','0 0 300 6','<path pathLength="1" d="M1 4C80 1 200 6 299 2"/>','preserveAspectRatio="none"')));
+  add(document.querySelector('.chat-head'), svg('chat-wave','0 0 360 8','<path d="M0 4q15-6 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0"/>','preserveAspectRatio="none"'));
+
+  /* bell icon keeps its trace after the observer restores it */
+  const header = $('header'), nav = $('nav'), menuBtn = $('menu-btn');
+
+  /* sidebar: art, scrim, focus handling */
+  add(nav, svg('side-art','0 0 300 400','<path pathLength="1" d="M-10 330C60 250 120 390 190 300S280 220 320 240"/><path pathLength="1" d="M-10 370C70 300 140 420 220 340S290 290 320 300"/><path pathLength="1" d="M200 40a90 90 0 0 1 90 90M225 40a65 65 0 0 1 65 65"/><circle cx="60" cy="270" r="4"/><circle cx="240" cy="200" r="3"/>','preserveAspectRatio="xMidYMax slice"'));
+  const scrim = document.createElement('div'); scrim.className = 'scrim'; header.appendChild(scrim);
+  scrim.addEventListener('click', () => menuBtn.click());
+  const behind = document.querySelectorAll('main,footer,#chat-fab,#enable-notif-btn,#chat-win,#to-top,.brand');
+  new MutationObserver(() => {
+    const open = nav.classList.contains('open');
+    header.classList.toggle('menu-open', open);
+    behind.forEach(el => el.inert = open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  }).observe(nav, {attributes:true, attributeFilter:['class']});
+  window.matchMedia('(min-width:721px)').addEventListener('change', e => { if(e.matches && nav.classList.contains('open')) menuBtn.click(); });
+
+  /* press burst on every control, mouse, touch and keyboard */
+  function burst(x, y){
+    if(reduce.matches) return;
+    const s = document.createElementNS(NS,'svg');
+    s.setAttribute('class','burst'); s.setAttribute('viewBox','0 0 80 80'); s.setAttribute('aria-hidden','true');
+    s.innerHTML = '<circle cx="40" cy="40" r="28"/>' + [0,60,120,180,240,300].map(a => '<path pathLength="1" transform="rotate('+a+' 40 40)" d="M40 18V6"/>').join('');
+    s.style.left = x+'px'; s.style.top = y+'px';
+    document.body.appendChild(s); setTimeout(() => s.remove(), 600);
+  }
+  const CONTROLS = 'a,button,input,textarea';
+  document.addEventListener('pointerdown', e => { if(e.target.closest(CONTROLS)) burst(e.clientX, e.clientY); }, true);
+  document.addEventListener('click', e => {
+    const el = e.target.closest('a,button');
+    if(el && e.detail === 0){ const r = el.getBoundingClientRect(); if(r.width) burst(r.left + r.width/2, r.top + r.height/2); }
+  }, true);
+
+  const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  $('theme-btn').addEventListener('click', () => replay($('theme-btn'),'swap'));
+  $('chat-send-btn').addEventListener('click', () => replay($('chat-send-btn'),'fly'));
+  $('chat-input').addEventListener('keydown', e => { if(e.key === 'Enter') replay($('chat-send-btn'),'fly'); });
+  $('contact-form').addEventListener('submit', () => replay($('form-submit'),'fly'));
+
+  /* form status: animated check or alert */
+  const status = $('form-status');
+  const mo = new MutationObserver(() => {
+    const text = status.textContent.trim();
+    if(!text || status.querySelector('svg')) return;
+    const bad = /not sent|Please fill/.test(text);
+    add(status, svg('state-icon'+(bad?' bad':''),'0 0 24 24','<circle pathLength="1" cx="12" cy="12" r="10"/><path pathLength="1" d="'+(bad?'M12 7v6M12 16.500v.500':'M7 12.500l3.500 3.500L17 9')+'"/>'), 'afterbegin');
+  });
+  mo.observe(status, {childList:true});
+
+  /* timeline spine + nodes */
+  const tl = document.querySelector('.timeline');
+  add(tl, svg('spine','','<line x1="8" y1="0" x2="8" y2="100%"/><line class="go" x1="8" y1="0" x2="8" y2="0"/>'), 'afterbegin');
+  tl.querySelectorAll(':scope > li').forEach(li => add(li, svg('node','0 0 16 16','<circle cx="8" cy="8" r="5"/>')));
+  const go = tl.querySelector('.go'), items = tl.querySelectorAll(':scope > li');
+
+  /* scroll: header line, back-to-top meter, timeline, background drift */
+  const line = document.querySelector('.progress line'), top = $('to-top'), meter = top.querySelector('.val');
+  let ticking = false;
+  function frame(){
+    ticking = false;
+    const y = window.scrollY, max = Math.max(1, root.scrollHeight - innerHeight), p = Math.min(1, y/max);
+    line.setAttribute('x2', (p*100).toFixed(2)+'%');
+    meter.style.strokeDashoffset = (1-p).toFixed(3);
+    top.classList.toggle('show', y > 500);
+    const r = tl.getBoundingClientRect(), mark = innerHeight*.65;
+    const h = reduce.matches ? r.height : Math.max(0, Math.min(r.height, mark - r.top));
+    go.setAttribute('y2', h);
+    items.forEach(li => li.classList.toggle('passed', li.offsetTop + 36 <= h));
+    if(!reduce.matches) document.querySelectorAll('.live > .bg').forEach(b => {
+      const q = b.parentElement.getBoundingClientRect();
+      b.style.transform = 'translate3d(0,'+((q.top)*-.06).toFixed(1)+'px,0)';
+    });
+  }
+  const root = document.documentElement;
+  const queue = () => { if(!ticking){ ticking = true; requestAnimationFrame(frame); } };
+  addEventListener('scroll', queue, {passive:true}); addEventListener('resize', queue, {passive:true});
+  if(window.ResizeObserver) new ResizeObserver(queue).observe(document.body);
+  top.addEventListener('click', () => window.scrollTo({top:0}));
+  queue();
+})();
+
+
+/* ═══════════ THE ONE LINE: one thread tells the story ═══════════ */
+(function(){
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const thread = $('thread'), q = s => thread.querySelector(s);
+  const inkA = q('.ink.a'), inkB = q('.ink.b'), tip = q('.tip'), fan = q('.fan');
+  const story = $('story-card'), phone = $('phone'), caption = $('phone-cap'), shade = $('cut-shade');
+  const submit = $('form-submit');
+
+  /* layout position that ignores transforms from reveal and tilt */
+  function pos(el){
+    let x = 0, y = 0, n = el;
+    while(n){ x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    return {x, y, w:el.offsetWidth, h:el.offsetHeight};
+  }
+  const f = n => Math.round(n*10)/10;
+  let A = null, B = null, breakY = 0, endY = 0, fans = [], state = 'before', lastTarget = 0;
+
+  function sample(path){
+    const len = path.getTotalLength(), pts = [];
+    let max = -1e9;
+    for(let l = 0; l <= len + 5; l += 6){
+      const at = Math.min(l, len), p = path.getPointAtLength(at);
+      max = Math.max(max, p.y); pts.push([at, max]);
+    }
+    path.style.strokeDasharray = len + ' ' + (len + 10);
+    return {path, len, pts};
+  }
+  function lengthAt(s, y){
+    let lo = 0, hi = s.pts.length - 1, best = 0;
+    while(lo <= hi){ const m = (lo+hi) >> 1; if(s.pts[m][1] <= y){ best = s.pts[m][0]; lo = m+1; } else hi = m-1; }
+    return best;
+  }
+
+  function build(){
+    const vw = root.clientWidth, footerTop = pos(document.querySelector('footer')).y;
+    thread.style.height = footerTop + 'px';
+    thread.setAttribute('viewBox', '0 0 ' + vw + ' ' + footerTop);
+
+    const wrap = pos(document.querySelector('#about .wrap'));
+    const edge = wrap.x + 24;                              // left edge of content
+    const wide = edge >= 56;
+    const L = wide ? Math.max(20, edge - 40) : 10;
+    const R = wide ? Math.min(vw - 20, vw - edge + 40) : L; // phones keep one lane
+    const gap = id => { const s = $(id); return pos(s).y + parseFloat(getComputedStyle(s).paddingTop) * .48; };
+    const mid = vw / 2;
+
+    /* 1. loop once around the photo */
+    const ph = pos($('photo')), cx = ph.x + ph.w/2, cy = ph.y + ph.h/2;
+    const intro = pos(document.querySelector('.intro'));
+    const room = vw < 880 ? 1e4 : cx - intro.x - intro.w - 8;   // never loop over the text
+    const rx = Math.min(ph.w*.72, vw - cx - 8, cx - 8, Math.max(ph.w*.54, room)), ry = ph.h*.66, k = .5523;
+    const oneColumn = vw < 880;
+    const sx = oneColumn ? vw - 10 : cx + rx;
+    let d = 'M' + f(cx) + ' ' + f(cy - ry) +
+      'C' + f(cx+rx*k) + ' ' + f(cy-ry) + ' ' + f(cx+rx) + ' ' + f(cy-ry*k) + ' ' + f(cx+rx) + ' ' + f(cy) +
+      'C' + f(cx+rx) + ' ' + f(cy+ry*k) + ' ' + f(cx+rx*k) + ' ' + f(cy+ry) + ' ' + f(cx) + ' ' + f(cy+ry) +
+      'C' + f(cx-rx*k) + ' ' + f(cy+ry) + ' ' + f(cx-rx) + ' ' + f(cy+ry*k) + ' ' + f(cx-rx) + ' ' + f(cy) +
+      'C' + f(cx-rx) + ' ' + f(cy-ry*k) + ' ' + f(cx-rx*k) + ' ' + f(cy-ry) + ' ' + f(cx) + ' ' + f(cy-ry);
+    let x = oneColumn ? L : R, y = cy - ry;
+    if(oneColumn){
+      /* phones: slip to the left gutter above the text */
+      d += 'C' + f(cx-rx*.7) + ' ' + f(cy-ry) + ' ' + L + ' ' + f(cy-ry*.7) + ' ' + L + ' ' + f(cy);
+      y = cy;
+    } else if(!wide){
+      /* mid-size screens: leave on the right, pass under the hero text, then go left */
+      const g = pos(document.querySelector('.hero-grid')), under = g.y + g.h + 24, right = vw - 10;
+      d += 'C' + f(cx+rx*.8) + ' ' + f(cy-ry) + ' ' + right + ' ' + f(cy-ry*.7) + ' ' + right + ' ' + f(cy) +
+           'L' + right + ' ' + f(under-20) + 'Q' + right + ' ' + f(under) + ' ' + (right-20) + ' ' + f(under) +
+           'L30 ' + f(under) + 'Q' + L + ' ' + f(under) + ' ' + L + ' ' + f(under+20);
+      x = L; y = under + 20;
+    } else {
+      d += 'C' + f(cx+rx*.8) + ' ' + f(cy-ry) + ' ' + f(Math.max(sx, R)) + ' ' + f(cy-ry*.6) + ' ' + f(R) + ' ' + f(cy+ry*.5);
+      y = cy + ry*.5;
+    }
+
+    const down = (to) => { const h = (to - y)*.5; d += 'C' + f(x) + ' ' + f(y+h) + ' ' + f(x) + ' ' + f(to-h) + ' ' + f(x) + ' ' + f(to); y = to; };
+    /* cross the empty band between two sections, drawing a symbol on the way */
+    const cross = (toX, gy, glyph) => {
+      down(gy - 56);
+      const dir = x <= mid ? 1 : -1, inX = mid - dir*76, outX = mid + dir*76;
+      d += 'C' + f(x) + ' ' + f(gy-8) + ' ' + f(x) + ' ' + f(gy) + ' ' + f(x + dir*24) + ' ' + f(gy) + 'L' + f(inX) + ' ' + f(gy);
+      const P = (a,b) => 'L' + f(mid + dir*a) + ' ' + f(gy + b);
+      if(glyph === 'code') d += P(-52,0)+P(-30,-18)+P(-52,0)+P(-30,18)+P(-10,18)+P(10,-18)+P(30,-18)+P(52,0)+P(30,18)+P(52,0);
+      if(glyph === 'wire') d += P(-44,0)+P(-44,-22)+P(44,-22)+P(44,22)+P(-44,22)+P(-44,-8)+P(44,-8)+P(44,0);
+      if(glyph === 'signal') d += P(-48,0)+P(-36,-12)+P(-24,12)+P(-12,-20)+P(0,20)+P(12,-12)+P(24,12)+P(36,0);
+      const nx = toX, ny = gy + 24;
+      d += P(76,0) + 'C' + f(outX + dir*40) + ' ' + f(gy) + ' ' + f(nx) + ' ' + f(gy) + ' ' + f(nx) + ' ' + f(ny);
+      x = nx; y = ny;
+    };
+
+    if(oneColumn || wide) down(pos($('home')).y + pos($('home')).h - 72);
+    cross(L, gap('about'), 'code');
+
+    /* 2. the story, where the line snaps */
+    const open = story.classList.contains('open');
+    const anchor = pos(open ? document.querySelector('#story-body .story-quote') : $('story-more'));
+    breakY = anchor.y + anchor.h/2;
+    down(breakY - 40);
+    const dA = d, ax = x, ay = y;
+    y = breakY + 40;
+    d = 'M' + f(x) + ' ' + f(y);
+
+    /* 3. skills: one line becomes four, then one again */
+    const sg = gap('skills');
+    down(sg - 56);
+    d += 'C' + f(x) + ' ' + f(sg) + ' ' + f(x) + ' ' + f(sg) + ' ' + f(x+24) + ' ' + f(sg) + 'L' + f(mid-120) + ' ' + f(sg) + 'L' + f(mid+120) + ' ' + f(sg) + 'C' + f(R > L ? R : mid+150) + ' ' + f(sg) + ' ' + f(R) + ' ' + f(sg) + ' ' + f(R) + ' ' + f(sg+24);
+    x = R; y = sg + 24;
+    const spread = Math.min(34, parseFloat(getComputedStyle($('skills')).paddingTop)*.34);
+    fans = [-1,-.45,.45,1].map(m => 'M' + f(mid-120) + ' ' + f(sg) + 'C' + f(mid-60) + ' ' + f(sg) + ' ' + f(mid-70) + ' ' + f(sg+m*spread) + ' ' + f(mid) + ' ' + f(sg+m*spread) + 'S' + f(mid+60) + ' ' + f(sg) + ' ' + f(mid+120) + ' ' + f(sg));
+    fan.innerHTML = fans.map(p => '<path class="ink" pathLength="1" d="' + p + '"/>').join('');
+    fan.dataset.y = sg;
+
+    cross(L, gap('projects'), 'wire');
+    cross(R, gap('contact'), 'signal');
+
+    /* 4. land on the send button */
+    const sb = pos(submit);
+    endY = sb.y + sb.h/2;
+    const fromRight = R > L;
+    const bx = fromRight ? sb.x + sb.w + 4 : sb.x - 4;
+    const lane = fromRight ? Math.min(R, Math.max(bx + 24, R)) : L;
+    down(endY - 32);
+    d += 'Q' + f(lane) + ' ' + f(endY) + ' ' + f(bx) + ' ' + f(endY);
+
+    q('.ghost').setAttribute('d', dA + ' ' + d);
+    inkA.setAttribute('d', dA); inkB.setAttribute('d', d);
+    A = sample(inkA); B = sample(inkB);
+
+    const e1 = ay, e2 = breakY + 40, s = ax;
+    q('.fray.top').setAttribute('d', 'M'+s+' '+e1+'l-7 14M'+s+' '+e1+'l1 18M'+s+' '+e1+'l8 11');
+    q('.fray.bot').setAttribute('d', 'M'+s+' '+e2+'l-8 -11M'+s+' '+e2+'l-1 -18M'+s+' '+e2+'l7 -14');
+    q('.stitch').setAttribute('d', 'M'+s+' '+e1+'C'+(s+14)+' '+(breakY-12)+' '+(s-8)+' '+(breakY+12)+' '+s+' '+e2);
+    const knot = q('.knot'); knot.setAttribute('cx', s); knot.setAttribute('cy', e2);
+    update(true);
+  }
+
+  /* story phone */
+  const lines = phone.querySelectorAll('.code text'), key = phone.querySelector('.typing-key');
+  const keys = phone.querySelectorAll('.key');
+  let shown = -1;
+  function setPhone(target){
+    const box = pos(story), p = Math.max(0, Math.min(1, (target - box.y) / Math.max(1, breakY - 40 - box.y)));
+    const off = state === 'broken';
+    phone.classList.toggle('off', off);
+    let n = state === 'mended' ? lines.length : Math.round(p * (lines.length - 1));
+    if(n !== shown){
+      shown = n;
+      lines.forEach((t,i) => t.classList.toggle('on', i < n));
+      const k = keys[(n*5) % keys.length];
+      ['x','y'].forEach(a => key.setAttribute(a, k.getAttribute(a)));
+    }
+    const text = off ? 'এক ঝটকায় সব কেটে গেল…' : state === 'mended' ? 'চোখ মুছে আবার শুরু' : 'Symphony D54+ এর দিনগুলো';
+    if(caption.textContent !== text) caption.textContent = text;
+  }
+
+  function update(quiet){
+    if(!A) return;
+    const max = root.scrollHeight - innerHeight;
+    let target = scrollY + innerHeight*.66;
+    if(scrollY >= max - 4) target = 1e7;
+    if(reduce.matches) target = 1e7;
+
+    const next = reduce.matches ? 'mended' : target < breakY - 40 ? 'before' : target < breakY + 170 ? 'broken' : 'mended';
+    if(next !== state){
+      if(next === 'broken' && state === 'before' && quiet !== true && !root.dataset.mode){
+        shade.classList.remove('go'); void shade.offsetWidth; shade.classList.add('go');
+        if(!seenCut){ seenCut = true; }
+      }
+      state = next;
+    }
+    thread.setAttribute('class', state);
+    q('.knot').classList.toggle('on', state === 'mended');
+
+    const a = target >= breakY - 40 ? A.len : lengthAt(A, target);
+    const b = state === 'mended' ? lengthAt(B, target) : 0;
+    inkA.style.strokeDashoffset = A.len - a;
+    inkB.style.strokeDashoffset = B.len - b;
+    inkB.style.visibility = b > 0 ? 'visible' : 'hidden';
+
+    const sg = +fan.dataset.y;
+    const fp = Math.max(0, Math.min(1, (target - sg + 60) / 160));
+    fan.querySelectorAll('path').forEach(p => { p.style.strokeDasharray = '1 1.1'; p.style.strokeDashoffset = 1 - fp; });
+
+    const useB = b > 0, S = useB ? B : A, at = useB ? b : a;
+    const pt = S.path.getPointAtLength(at), prev = S.path.getPointAtLength(Math.max(0, at - 6));
+    const done = useB && at >= B.len - 1;
+    const flying = pt.y > pos($('contact')).y;
+    const angle = Math.atan2(pt.y - prev.y, pt.x - prev.x) * 180 / Math.PI;
+    tip.setAttribute('transform', 'translate(' + f(pt.x) + ' ' + f(pt.y) + ') rotate(' + f(angle) + ')');
+    tip.classList.toggle('fly', flying);
+    tip.style.opacity = done || state === 'broken' ? 0 : 1;
+    if(done && !landed && !reduce.matches){ landed = true; submit.classList.add('arrived'); setTimeout(() => submit.classList.remove('arrived'), 900); }
+    if(!done) landed = false;
+    setPhone(target);
+  }
+  let landed = false, seenCut = false, tick = false, timer = 0;
+  addEventListener('scroll', () => { if(!tick){ tick = true; requestAnimationFrame(() => { tick = false; update(); }); } }, {passive:true});
+  const rebuild = () => { clearTimeout(timer); timer = setTimeout(build, 120); };
+  addEventListener('resize', rebuild, {passive:true});
+  if(window.ResizeObserver){ const ro = new ResizeObserver(rebuild); ro.observe(document.body); ro.observe($('main')); }
+  $('story-body').addEventListener('transitionend', rebuild);
+  $('story-more').addEventListener('click', () => setTimeout(build, reduce.matches ? 0 : 900));
+  if(document.fonts) document.fonts.ready.then(rebuild);
+  addEventListener('load', rebuild);
+  reduce.addEventListener('change', rebuild);
+  build();
+
+  /* ═══ Button Phone Mode ═══ */
+  const bar = $('keypad-bar'), toggles = document.querySelectorAll('[data-keypad]');
+  const jumps = {'1':'home','2':'about','3':'story','4':'skills','5':'projects','6':'contact'};
+  function setMode(on){
+    if(on) root.dataset.mode = 'keypad'; else delete root.dataset.mode;
+    toggles.forEach(b => { b.setAttribute('aria-pressed', String(on)); const t = b.querySelector('span'); if(t) t.textContent = on ? 'আধুনিক ডিজাইনে ফিরুন' : 'বাটন ফোনে দেখুন'; });
+    rebuild();
+  }
+  function flip(){
+    const on = root.dataset.mode !== 'keypad';
+    if(reduce.matches) return setMode(on);
+    const veil = document.createElement('div'); veil.className = 'boot'; veil.setAttribute('aria-hidden','true');
+    document.body.appendChild(veil);
+    setTimeout(() => setMode(on), 260); setTimeout(() => veil.remove(), 750);
+  }
+  toggles.forEach(b => b.addEventListener('click', flip));
+  const go = id => $(id).scrollIntoView({block:'start'});
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.go) go(b.dataset.go);
+    if(b.dataset.exit !== undefined) flip();
+    if(b.dataset.top !== undefined) go('home');
+  });
+  addEventListener('keydown', e => {
+    if(root.dataset.mode !== 'keypad' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if(jumps[e.key]){ e.preventDefault(); go(jumps[e.key]); }
+  });
+})();
+
+</script>
+<script src="subscribe.js"></script>
+</body>
+</html>
