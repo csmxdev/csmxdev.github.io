@@ -654,6 +654,11 @@ nav a:hover .uline path,nav a:focus-visible .uline path,nav a[aria-current="true
 #form-submit.arrived{animation:arrive .8s ease}
 @keyframes arrive{40%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 25%,transparent)}}
 
+/* 3D phone riding the thread */
+#p3d{position:fixed;left:0;top:0;z-index:55;pointer-events:none;will-change:transform;filter:drop-shadow(0 8px 10px rgba(0,0,0,.2))}
+html.p3d-on #thread .tip{display:none}
+@media print{#p3d{display:none!important}}
+
 /* story phone */
 .story-wrap{position:relative}
 .phone-stage{display:flex;justify-content:center;margin-bottom:var(--s4)}
@@ -1767,7 +1772,7 @@ function getLocalAnswer(q){
     return {x, y, w:el.offsetWidth, h:el.offsetHeight};
   }
   const f = n => Math.round(n*10)/10;
-  let A = null, B = null, breakY = 0, endY = 0, fans = [], state = 'before', lastTarget = 0;
+  let secY = [0], A = null, B = null, breakY = 0, endY = 0, fans = [], state = 'before', lastTarget = 0;
 
   function sample(path){
     const len = path.getTotalLength(), pts = [];
@@ -1879,6 +1884,7 @@ function getLocalAnswer(q){
     q('.ghost').setAttribute('d', dA + ' ' + d);
     inkA.setAttribute('d', dA); inkB.setAttribute('d', d);
     A = sample(inkA); B = sample(inkB);
+    secY = ['home','about','story','skills','projects','contact'].map(id => pos($(id)).y);
 
     const e1 = ay, e2 = breakY + 40, s = ax;
     q('.fray.top').setAttribute('d', 'M'+s+' '+e1+'l-7 14M'+s+' '+e1+'l1 18M'+s+' '+e1+'l8 11');
@@ -1957,6 +1963,14 @@ function getLocalAnswer(q){
     const done = useB && at >= B.len - 1;
     const flying = pt.y > pos($('contact')).y;
     const angle = Math.atan2(pt.y - prev.y, pt.x - prev.x) * 180 / Math.PI;
+    const P3 = window.csmPhone3D;
+    if(P3){
+      const ar = angle * Math.PI / 180;
+      let si = 0; for(let i = 0; i < secY.length; i++) if(cur >= secY[i]) si = i;
+      const y0 = secY[si], y1 = secY[si+1] || docH;
+      P3.set({vis:true, x:pt.x, y:pt.y - scrollY, dx:Math.cos(ar), dy:Math.sin(ar), state, sec:si,
+              sp:Math.max(0, Math.min(1, (cur - y0) / Math.max(1, y1 - y0))), pos:cur, speed, done, grow, reduce:reduce.matches});
+    }
     tip.setAttribute('transform', 'translate(' + f(pt.x) + ' ' + f(pt.y) + ') rotate(' + f(angle) + ')');
     tip.classList.toggle('fly', flying);
     tip.style.opacity = done || state === 'broken' || !grow ? 0 : 1;
@@ -2013,6 +2027,7 @@ function getLocalAnswer(q){
 })();
 
 </script>
+<script src="phone3d.js" data-src="CSM_D54plus.glb"></script>
 <script src="subscribe.js"></script>
 </body>
 </html>
