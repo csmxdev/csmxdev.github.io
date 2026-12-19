@@ -8,18 +8,28 @@
   :root{--bg:#020908;--panel:#061512;--bd:#1d6f66;--tx:#fff;--mu:#a5dcd6;--ac:#00f5d4;--er:#ff5566}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--tx);font-family:ui-monospace,Menlo,Consolas,monospace;padding:16px}
-  .wrap{max-width:460px;margin:0 auto}
+  .wrap{max-width:520px;margin:0 auto}
   h1{color:var(--ac);font-size:20px;letter-spacing:2px}
   .card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
   label{display:block;color:var(--mu);font-size:12px;margin:8px 0 4px}
-  input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:#000;color:#fff;font:inherit}
+  input,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:#000;color:#fff;font:inherit}
   button{width:100%;margin-top:10px;padding:11px;border-radius:8px;border:1px solid var(--ac);background:transparent;color:var(--ac);font:inherit;cursor:pointer}
   button:active{background:#00f5d422}
-  .row{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+  .half{display:flex;gap:8px}.half button{flex:1}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
   .ok{color:var(--ac)}.no{color:var(--er)}
   #msg{min-height:18px;font-size:13px;margin-top:8px}
   .hide{display:none}
   small{color:var(--mu)}
+  .tabs{display:flex;gap:8px;margin:8px 0}
+  .tabs button{margin:0}
+  .tabs button.on{background:#00f5d433}
+  .app{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #0d2b27}
+  .app div{min-width:0;flex:1}
+  .app b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  .app button{width:auto;margin:0;padding:6px 12px}
+  #list{max-height:50vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -42,84 +52,161 @@
     <button id="unlock">Unlock</button>
   </div>
 
-  <div class="card hide" id="panel">
-    <b>৩. Control</b>
-    <div class="row"><span>Screen lock</span><span id="screen" class="no">OFF</span></div>
-    <button id="toggle">Screen lock চালু/বন্ধ</button>
-    <label>নতুন password (৪-১২ digit)</label>
-    <input id="np" type="password" inputmode="numeric" autocomplete="off">
-    <button id="change">Password বদলান</button>
-    <small id="info"></small>
+  <div id="panel" class="hide">
+    <div class="card">
+      <b>Control</b>
+      <div class="row"><span>Screen lock</span><span id="screen" class="no">OFF</span></div>
+      <button id="toggle">Screen lock চালু/বন্ধ</button>
+      <label>নতুন password (৪-১২ digit)</label>
+      <input id="np" type="password" inputmode="numeric" autocomplete="off">
+      <button id="change">Password বদলান</button>
+      <small id="info"></small>
+    </div>
+
+    <div class="card">
+      <b>App lock</b>
+      <div class="tabs">
+        <button id="tLocked">Locked (0)</button>
+        <button id="tOpen">Unlocked (0)</button>
+      </div>
+      <input id="q" placeholder="খুঁজুন...">
+      <div id="list"></div>
+    </div>
+
+    <div class="card">
+      <b>ফোনে বার্তা পাঠান</b>
+      <label>Title</label>
+      <input id="mt" maxlength="80">
+      <label>Message</label>
+      <textarea id="mx" rows="3" maxlength="400"></textarea>
+      <div class="half">
+        <button id="sendN">Notification</button>
+        <button id="sendP">Popup</button>
+      </div>
+      <small>Popup চালু ফোনে Accessibility service থাকলে সব কিছুর উপরে দেখায়।</small>
+    </div>
   </div>
   <div id="msg"></div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const DEFAULT_HASH_PW = "29040";
-let state = null, es = null, unlocked = false;
+let state = { cfg: null, apps: {}, msgs: {} }, es = null, unlocked = false, tab = "locked";
+const DEFAULT_PW = "29040";
 
 const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
   .map(b => b.toString(16).padStart(2, "0")).join("");
 
-function endpoint() {
-  const base = $("url").value.trim().replace(/\/+$/, "");
-  if (!base.startsWith("https://")) return null;
+function base() {
+  const u = $("url").value.trim().replace(/\/+$/, "");
   const n = $("node").value.trim();
-  if (!/^[A-Za-z0-9_]+$/.test(n)) return null;
-  return base + "/" + n + ".json";
+  if (!u.startsWith("https://") || !/^[A-Za-z0-9_]+$/.test(n)) return null;
+  return u + "/" + n;
 }
+const url = (path = "") => base() + path + ".json";
 function say(t, bad) { $("msg").textContent = t; $("msg").className = bad ? "no" : "ok"; }
 
-async function load() {
-  const r = await fetch(endpoint());
+async function send(method, path, body) {
+  const r = await fetch(url(path), { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!r.ok) throw new Error("HTTP " + r.status + " (URL/key/rules দেখুন)");
-  state = await r.json();
-  if (!state) state = { hash: await sha256(DEFAULT_HASH_PW), screen: false, updated: 0, by: "web" };
+  return r.json().catch(() => null);
+}
+
+async function load() {
+  const d = await send("GET", "");
+  state.cfg = d && d.cfg ? d.cfg : { hash: await sha256(DEFAULT_PW), screen: false, updated: 0, by: "web" };
+  state.apps = (d && d.apps) || {};
   render();
 }
-async function save(patch) {
-  const next = { ...state, ...patch, updated: Date.now(), by: "web" };
-  const r = await fetch(endpoint(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
-  if (!r.ok) throw new Error("Save failed: HTTP " + r.status);
-  state = next; render();
+
+async function saveCfg(patch) {
+  const next = { ...state.cfg, ...patch, updated: Date.now(), by: "web" };
+  await send("PUT", "/cfg", next);
+  state.cfg = next; render();
 }
+
 function render() {
-  $("screen").textContent = state.screen ? "ON" : "OFF";
-  $("screen").className = state.screen ? "ok" : "no";
-  $("info").textContent = "Last update: " + (state.updated ? new Date(state.updated).toLocaleString() : "—") + " · by " + (state.by || "—");
+  const c = state.cfg;
+  $("screen").textContent = c.screen ? "ON" : "OFF";
+  $("screen").className = c.screen ? "ok" : "no";
+  $("info").textContent = "Last update: " + (c.updated ? new Date(c.updated).toLocaleString() : "—") + " · by " + (c.by || "—");
+  renderApps();
 }
+
+function renderApps() {
+  const all = Object.entries(state.apps).map(([k, v]) => ({ k, pkg: k.replace(/,/g, "."), ...v }))
+    .sort((a, b) => (a.n || a.pkg).toLowerCase().localeCompare((b.n || b.pkg).toLowerCase()));
+  const locked = all.filter(a => a.l), open = all.filter(a => !a.l);
+  $("tLocked").textContent = "Locked (" + locked.length + ")";
+  $("tOpen").textContent = "Unlocked (" + open.length + ")";
+  $("tLocked").classList.toggle("on", tab === "locked");
+  $("tOpen").classList.toggle("on", tab === "open");
+  const q = $("q").value.trim().toLowerCase();
+  const rows = (tab === "locked" ? locked : open).filter(a => !q || (a.n || "").toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q));
+  const box = $("list"); box.textContent = "";
+  if (!rows.length) { const s = document.createElement("small"); s.textContent = all.length ? "কিছু নেই" : "ফোনের app list এখনও আসেনি (app-এ service চালু আছে কি?)"; box.append(s); return; }
+  for (const a of rows) {
+    const d = document.createElement("div"); d.className = "app";
+    const t = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = a.n || a.pkg;
+    const s = document.createElement("small"); s.textContent = a.pkg + (a.f ? " · সবসময় locked" : "");
+    t.append(b, s);
+    const btn = document.createElement("button");
+    btn.textContent = a.l ? "Unlock" : "Lock";
+    if (a.f) btn.disabled = true;
+    btn.onclick = () => toggleApp(a);
+    d.append(t, btn); box.append(d);
+  }
+}
+
+async function toggleApp(a) {
+  const e = { n: a.n, l: !a.l, u: Date.now(), f: !!a.f };
+  try { await send("PUT", "/apps/" + a.k, e); state.apps[a.k] = e; renderApps(); say((a.n || a.pkg) + (e.l ? " locked" : " unlocked")); }
+  catch (x) { say(x.message, true); }
+}
+
+async function sendMsg(kind) {
+  const t = $("mt").value.trim(), x = $("mx").value.trim();
+  if (!x) return say("Message লিখুন", true);
+  try { await send("PUT", "/msgs/" + Date.now(), { k: kind, t, x, by: "web" }); $("mx").value = ""; say(kind === "p" ? "Popup পাঠানো হয়েছে" : "Notification পাঠানো হয়েছে"); }
+  catch (e) { say(e.message, true); }
+}
+
 function live() {
   if (es) es.close();
-  es = new EventSource(endpoint());
+  es = new EventSource(url());
   const h = () => load().catch(() => {});
   es.addEventListener("put", h); es.addEventListener("patch", h);
 }
 
 $("connect").onclick = async () => {
-  if (!endpoint()) return say("https:// URL আর lock key দিন", true);
+  if (!base()) return say("https:// URL আর lock key দিন", true);
   try {
     await load();
     localStorage.setItem("csm_url", $("url").value.trim());
     localStorage.setItem("csm_node", $("node").value.trim());
-    $("cfg").classList.add("hide"); $("gate").classList.remove("hide");
-    say("Connected");
+    $("cfg").classList.add("hide"); $("gate").classList.remove("hide"); say("Connected");
   } catch (e) { say(e.message, true); }
 };
 $("unlock").onclick = async () => {
   await load().catch(() => {});
-  if (await sha256($("cur").value) !== state.hash) return say("ভুল password", true);
+  if (await sha256($("cur").value) !== state.cfg.hash) return say("ভুল password", true);
   unlocked = true; $("cur").value = "";
   $("gate").classList.add("hide"); $("panel").classList.remove("hide");
   live(); say("Unlocked");
 };
-$("toggle").onclick = () => unlocked && save({ screen: !state.screen }).then(() => say("Updated")).catch(e => say(e.message, true));
+$("toggle").onclick = () => unlocked && saveCfg({ screen: !state.cfg.screen }).then(() => say("Updated")).catch(e => say(e.message, true));
 $("change").onclick = async () => {
   const p = $("np").value;
   if (!/^\d{4,12}$/.test(p)) return say("৪-১২ digit দিন", true);
-  try { await save({ hash: await sha256(p) }); $("np").value = ""; say("Password বদলেছে, app-এ sync হবে"); }
+  try { await saveCfg({ hash: await sha256(p) }); $("np").value = ""; say("Password বদলেছে, app-এ sync হবে"); }
   catch (e) { say(e.message, true); }
 };
+$("tLocked").onclick = () => { tab = "locked"; renderApps(); };
+$("tOpen").onclick = () => { tab = "open"; renderApps(); };
+$("q").oninput = renderApps;
+$("sendN").onclick = () => sendMsg("n");
+$("sendP").onclick = () => sendMsg("p");
 
 $("url").value = localStorage.getItem("csm_url") || "";
 $("node").value = localStorage.getItem("csm_node") || "";
