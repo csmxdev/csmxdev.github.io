@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSM Lock Dashboard</title>
+<style>
+  :root{--bg:#020908;--panel:#061512;--bd:#1d6f66;--tx:#fff;--mu:#a5dcd6;--ac:#00f5d4;--er:#ff5566}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:ui-monospace,Menlo,Consolas,monospace;padding:16px}
+  .wrap{max-width:460px;margin:0 auto}
+  h1{color:var(--ac);font-size:20px;letter-spacing:2px}
+  .card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
+  label{display:block;color:var(--mu);font-size:12px;margin:8px 0 4px}
+  input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:#000;color:#fff;font:inherit}
+  button{width:100%;margin-top:10px;padding:11px;border-radius:8px;border:1px solid var(--ac);background:transparent;color:var(--ac);font:inherit;cursor:pointer}
+  button:active{background:#00f5d422}
+  .row{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+  .ok{color:var(--ac)}.no{color:var(--er)}
+  #msg{min-height:18px;font-size:13px;margin-top:8px}
+  .hide{display:none}
+  small{color:var(--mu)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CSM LOCK // DASHBOARD</h1>
+
+  <div class="card" id="cfg">
+    <b>১. Firebase সংযোগ</b>
+    <label>Realtime Database URL</label>
+    <input id="url" placeholder="https://xxxx-default-rtdb.firebaseio.com" autocomplete="off">
+    <label>Lock key (node নাম, শুধু এই ব্রাউজারে থাকে)</label>
+    <input id="node" type="password" autocomplete="off" placeholder="lock_xxxxxxxx...">
+    <button id="connect">Connect</button>
+  </div>
+
+  <div class="card hide" id="gate">
+    <b>২. Unlock</b>
+    <label>বর্তমান lock password</label>
+    <input id="cur" type="password" inputmode="numeric" autocomplete="off">
+    <button id="unlock">Unlock</button>
+  </div>
+
+  <div class="card hide" id="panel">
+    <b>৩. Control</b>
+    <div class="row"><span>Screen lock</span><span id="screen" class="no">OFF</span></div>
+    <button id="toggle">Screen lock চালু/বন্ধ</button>
+    <label>নতুন password (৪-১২ digit)</label>
+    <input id="np" type="password" inputmode="numeric" autocomplete="off">
+    <button id="change">Password বদলান</button>
+    <small id="info"></small>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const DEFAULT_HASH_PW = "29040";
+let state = null, es = null, unlocked = false;
+
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
+  .map(b => b.toString(16).padStart(2, "0")).join("");
+
+function endpoint() {
+  const base = $("url").value.trim().replace(/\/+$/, "");
+  if (!base.startsWith("https://")) return null;
+  const n = $("node").value.trim();
+  if (!/^[A-Za-z0-9_]+$/.test(n)) return null;
+  return base + "/" + n + ".json";
+}
+function say(t, bad) { $("msg").textContent = t; $("msg").className = bad ? "no" : "ok"; }
+
+async function load() {
+  const r = await fetch(endpoint());
+  if (!r.ok) throw new Error("HTTP " + r.status + " (URL/key/rules দেখুন)");
+  state = await r.json();
+  if (!state) state = { hash: await sha256(DEFAULT_HASH_PW), screen: false, updated: 0, by: "web" };
+  render();
+}
+async function save(patch) {
+  const next = { ...state, ...patch, updated: Date.now(), by: "web" };
+  const r = await fetch(endpoint(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
+  if (!r.ok) throw new Error("Save failed: HTTP " + r.status);
+  state = next; render();
+}
+function render() {
+  $("screen").textContent = state.screen ? "ON" : "OFF";
+  $("screen").className = state.screen ? "ok" : "no";
+  $("info").textContent = "Last update: " + (state.updated ? new Date(state.updated).toLocaleString() : "—") + " · by " + (state.by || "—");
+}
+function live() {
+  if (es) es.close();
+  es = new EventSource(endpoint());
+  const h = () => load().catch(() => {});
+  es.addEventListener("put", h); es.addEventListener("patch", h);
+}
+
+$("connect").onclick = async () => {
+  if (!endpoint()) return say("https:// URL আর lock key দিন", true);
+  try {
+    await load();
+    localStorage.setItem("csm_url", $("url").value.trim());
+    localStorage.setItem("csm_node", $("node").value.trim());
+    $("cfg").classList.add("hide"); $("gate").classList.remove("hide");
+    say("Connected");
+  } catch (e) { say(e.message, true); }
+};
+$("unlock").onclick = async () => {
+  await load().catch(() => {});
+  if (await sha256($("cur").value) !== state.hash) return say("ভুল password", true);
+  unlocked = true; $("cur").value = "";
+  $("gate").classList.add("hide"); $("panel").classList.remove("hide");
+  live(); say("Unlocked");
+};
+$("toggle").onclick = () => unlocked && save({ screen: !state.screen }).then(() => say("Updated")).catch(e => say(e.message, true));
+$("change").onclick = async () => {
+  const p = $("np").value;
+  if (!/^\d{4,12}$/.test(p)) return say("৪-১২ digit দিন", true);
+  try { await save({ hash: await sha256(p) }); $("np").value = ""; say("Password বদলেছে, app-এ sync হবে"); }
+  catch (e) { say(e.message, true); }
+};
+
+$("url").value = localStorage.getItem("csm_url") || "";
+$("node").value = localStorage.getItem("csm_node") || "";
+</script>
+</body>
+</html>
